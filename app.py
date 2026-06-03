@@ -1,22 +1,3 @@
-import os
-import sys
-import subprocess
-
-if os.environ.get("RUNNING_IN_STREAMLIT") != "1":
-    env = os.environ.copy()
-    env["RUNNING_IN_STREAMLIT"] = "1"
-
-    subprocess.Popen([
-        sys.executable,
-        "-m",
-        "streamlit",
-        "run",
-        os.path.abspath(__file__)
-    ], env=env)
-
-    raise SystemExit
-
-
 import streamlit as st
 import requests
 import pandas as pd
@@ -26,7 +7,8 @@ import time
 
 
 # =========================
-# API 키 입력
+# API 키 불러오기
+# Streamlit Cloud Secrets에 입력해야 함
 # =========================
 
 KAKAO_REST_API_KEY = st.secrets["KAKAO_REST_API_KEY"]
@@ -49,150 +31,8 @@ plt.rcParams["axes.unicode_minus"] = False
 
 
 # =========================
-# CSS 디자인
-# =========================
-
-st.markdown("""
-<style>
-.main {
-    background-color: #fafafa;
-}
-
-.hero {
-    padding: 38px 42px;
-    border-radius: 28px;
-    background: linear-gradient(135deg, #ff7a59 0%, #ffb347 100%);
-    color: white;
-    margin-bottom: 28px;
-    box-shadow: 0 12px 30px rgba(255, 122, 89, 0.25);
-}
-
-.hero h1 {
-    font-size: 42px;
-    margin-bottom: 8px;
-}
-
-.hero p {
-    font-size: 18px;
-    opacity: 0.95;
-}
-
-.search-box {
-    background: white;
-    padding: 26px;
-    border-radius: 24px;
-    box-shadow: 0 8px 25px rgba(0,0,0,0.06);
-    margin-bottom: 24px;
-}
-
-.card {
-    background: white;
-    padding: 24px;
-    border-radius: 24px;
-    box-shadow: 0 8px 26px rgba(0,0,0,0.07);
-    margin-bottom: 18px;
-    border: 1px solid #f1f1f1;
-}
-
-.rank-badge {
-    display: inline-block;
-    padding: 7px 13px;
-    border-radius: 999px;
-    background: #ff7a59;
-    color: white;
-    font-weight: 700;
-    font-size: 15px;
-    margin-bottom: 10px;
-}
-
-.food-title {
-    font-size: 26px;
-    font-weight: 800;
-    color: #222;
-    margin-bottom: 8px;
-}
-
-.info-line {
-    font-size: 15px;
-    color: #555;
-    margin: 5px 0;
-}
-
-.score-box {
-    background: #fff4ed;
-    color: #e85d3f;
-    padding: 10px 14px;
-    border-radius: 14px;
-    font-weight: 700;
-    display: inline-block;
-    margin-top: 8px;
-}
-
-.reason-box {
-    background: #f8f8f8;
-    padding: 14px 16px;
-    border-radius: 16px;
-    margin-top: 13px;
-    color: #444;
-}
-
-.random-box {
-    background: linear-gradient(135deg, #2f80ed 0%, #56ccf2 100%);
-    color: white;
-    padding: 24px;
-    border-radius: 24px;
-    font-size: 24px;
-    font-weight: 800;
-    text-align: center;
-    box-shadow: 0 10px 25px rgba(47,128,237,0.25);
-}
-
-.small-caption {
-    color: #777;
-    font-size: 13px;
-}
-
-a {
-    text-decoration: none;
-}
-
-.stButton button {
-    width: 100%;
-    height: 52px;
-    border-radius: 16px;
-    background: linear-gradient(135deg, #ff7a59 0%, #ffb347 100%);
-    color: white;
-    font-size: 18px;
-    font-weight: 800;
-    border: none;
-}
-
-.stButton button:hover {
-    color: white;
-    border: none;
-    transform: translateY(-1px);
-}
-</style>
-""", unsafe_allow_html=True)
-
-
-# =========================
 # 함수
 # =========================
-
-def check_api_keys():
-    if "여기에" in KAKAO_REST_API_KEY:
-        st.error("카카오 REST API 키를 입력해야 합니다.")
-        st.stop()
-
-    if "여기에" in NAVER_CLIENT_ID:
-        st.error("네이버 Client ID를 입력해야 합니다.")
-        st.stop()
-
-    if "여기에" in NAVER_CLIENT_SECRET:
-        st.error("네이버 Client Secret을 입력해야 합니다.")
-        st.stop()
-
 
 def clean_html(text):
     text = re.sub("<.*?>", "", text)
@@ -228,6 +68,7 @@ def make_search_keywords(food_type, situation):
 
     for keyword in keywords:
         result.append(keyword)
+
         if word != "" and word not in keyword:
             result.append(keyword + " " + word)
 
@@ -251,7 +92,12 @@ def search_kakao_places(query, size=15):
     }
 
     try:
-        response = requests.get(url, headers=headers, params=params, timeout=10)
+        response = requests.get(
+            url,
+            headers=headers,
+            params=params,
+            timeout=10
+        )
     except Exception as e:
         st.error("카카오 API 요청 중 오류가 발생했습니다.")
         st.write(e)
@@ -281,7 +127,12 @@ def search_naver_blog_items(query, display=50):
     }
 
     try:
-        response = requests.get(url, headers=headers, params=params, timeout=10)
+        response = requests.get(
+            url,
+            headers=headers,
+            params=params,
+            timeout=10
+        )
     except Exception as e:
         st.error("네이버 API 요청 중 오류가 발생했습니다.")
         st.write(e)
@@ -349,22 +200,30 @@ def calc_blog_score(restaurant, items):
         desc = clean_html(item.get("description", ""))
 
         text = title + " " + desc
+
         item_score = 0
 
         if restaurant in title:
             item_score += 4
+
         if restaurant in desc:
             item_score += 3
+
         if short_name != "" and short_name in title:
             item_score += 3
+
         if short_name != "" and short_name in desc:
             item_score += 2
+
         if "부산대" in text:
             item_score += 1
+
         if "맛집" in text:
             item_score += 1
+
         if "후기" in text:
             item_score += 1
+
         if "추천" in text:
             item_score += 1
 
@@ -403,19 +262,13 @@ def make_reason(row, situation):
 
 
 # =========================
-# 화면
+# 화면 구성
 # =========================
 
-check_api_keys()
+st.title("🍽️ 부산대 점심 뭐 먹지?")
+st.write("카카오 장소 검색과 네이버 블로그 후기를 분석해서 부산대 근처 맛집을 추천합니다.")
 
-st.markdown("""
-<div class="hero">
-    <h1>🍽️ 부산대 점심 뭐 먹지?</h1>
-    <p>카카오 장소 검색과 네이버 블로그 후기를 분석해서 부산대 근처 맛집을 추천합니다.</p>
-</div>
-""", unsafe_allow_html=True)
-
-st.markdown('<div class="search-box">', unsafe_allow_html=True)
+st.divider()
 
 col1, col2 = st.columns(2)
 
@@ -433,14 +286,16 @@ with col2:
 
 search_btn = st.button("맛집 추천받기")
 
-st.markdown('</div>', unsafe_allow_html=True)
 
+# =========================
+# 검색 실행
+# =========================
 
 if search_btn:
 
     search_keywords = make_search_keywords(food_type, situation)
 
-    st.markdown("### 🔎 검색 키워드")
+    st.subheader("검색 키워드")
     st.info(", ".join(search_keywords))
 
     all_places = []
@@ -513,9 +368,15 @@ if search_btn:
             restaurant = row["식당명"]
             naver_query = "부산대 " + restaurant + " 후기"
 
-            blog_items = search_naver_blog_items(naver_query, display=50)
+            blog_items = search_naver_blog_items(
+                naver_query,
+                display=50
+            )
 
-            matched_count, blog_score = calc_blog_score(restaurant, blog_items)
+            matched_count, blog_score = calc_blog_score(
+                restaurant,
+                blog_items
+            )
 
             kakao_score = max(1, 16 - int(row["카카오순위"])) * 10
             food_index = kakao_score + blog_score
@@ -536,47 +397,56 @@ if search_btn:
             time.sleep(0.15)
 
     result_df = pd.DataFrame(result_list)
-    result_df = result_df.sort_values(by="맛집지수", ascending=False)
 
-    st.markdown("## 🏆 추천 맛집 TOP 3")
+    result_df = result_df.sort_values(
+        by="맛집지수",
+        ascending=False
+    )
+
+    st.divider()
+
+    st.header("추천 맛집 TOP 3")
 
     top3 = result_df.head(3)
 
     for i, (_, row) in enumerate(top3.iterrows(), start=1):
+
+        st.subheader(f"{i}위. {row['식당명']}")
+
+        st.write("카테고리:", row["카테고리"])
+        st.write("주소:", row["주소"])
+
+        if row["전화번호"] != "":
+            st.write("전화번호:", row["전화번호"])
+        else:
+            st.write("전화번호: 정보 없음")
+
+        st.write("카카오 순위:", int(row["카카오순위"]))
+        st.write("관련 블로그 글 수:", int(row["관련블로그글수"]))
+        st.write("맛집지수:", int(row["맛집지수"]))
+
         reasons = make_reason(row, situation)
 
-        st.markdown(f"""
-        <div class="card">
-            <div class="rank-badge">{i}위</div>
-            <div class="food-title">{row['식당명']}</div>
-            <div class="info-line">📌 {row['카테고리']}</div>
-            <div class="info-line">📍 {row['주소']}</div>
-            <div class="info-line">☎️ {row['전화번호'] if row['전화번호'] != '' else '정보 없음'}</div>
-            <div class="score-box">맛집지수 {int(row['맛집지수'])}점</div>
-            <div class="reason-box">
-                ✅ {reasons[0]}<br>
-                ✅ {reasons[1]}<br>
-                ✅ {reasons[2]}
-            </div>
-            <br>
-            <a href="{row['카카오URL']}" target="_blank">🗺️ 카카오맵에서 보기</a>
-        </div>
-        """, unsafe_allow_html=True)
+        st.write("추천 이유")
+        for reason in reasons:
+            st.write("- " + reason)
 
-    st.markdown("## 🎲 오늘 뭐 먹지? 랜덤 추천")
+        st.link_button("카카오맵에서 보기", row["카카오URL"])
+
+        st.divider()
+
+    st.header("오늘 뭐 먹지? 랜덤 추천")
 
     if len(result_df) >= 5:
         random_pick = result_df.head(5).sample(1).iloc[0]
     else:
         random_pick = result_df.sample(1).iloc[0]
 
-    st.markdown(f"""
-    <div class="random-box">
-        오늘은 {random_pick['식당명']} 어떠세요?
-    </div>
-    """, unsafe_allow_html=True)
+    st.success("오늘은 " + random_pick["식당명"] + " 어떠세요?")
 
-    st.markdown("## 📊 전체 분석 결과")
+    st.divider()
+
+    st.header("전체 분석 결과")
 
     st.dataframe(
         result_df[
@@ -593,11 +463,14 @@ if search_btn:
         use_container_width=True
     )
 
-    st.markdown("## 📈 부산대 맛집지수 그래프")
+    st.header("부산대 맛집지수 그래프")
 
     fig, ax = plt.subplots(figsize=(12, 6))
 
-    ax.bar(result_df["식당명"], result_df["맛집지수"])
+    ax.bar(
+        result_df["식당명"],
+        result_df["맛집지수"]
+    )
 
     ax.set_title("부산대 맛집별 맛집지수")
     ax.set_xlabel("식당명")
