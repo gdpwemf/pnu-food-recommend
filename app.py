@@ -2,23 +2,16 @@ import streamlit as st
 import requests
 import pandas as pd
 import matplotlib.pyplot as plt
+import matplotlib.font_manager as fm
 import re
 import time
+import os
 
-
-# =========================
-# API 키 불러오기
-# Streamlit Cloud Secrets에 입력해야 함
-# =========================
 
 KAKAO_REST_API_KEY = st.secrets["KAKAO_REST_API_KEY"]
 NAVER_CLIENT_ID = st.secrets["NAVER_CLIENT_ID"]
 NAVER_CLIENT_SECRET = st.secrets["NAVER_CLIENT_SECRET"]
 
-
-# =========================
-# 기본 설정
-# =========================
 
 st.set_page_config(
     page_title="부산대 점심 뭐 먹지?",
@@ -26,13 +19,36 @@ st.set_page_config(
     layout="wide"
 )
 
-plt.rcParams["font.family"] = "Malgun Gothic"
-plt.rcParams["axes.unicode_minus"] = False
+
+def set_korean_font():
+    font_candidates = [
+        "/usr/share/fonts/truetype/nanum/NanumGothic.ttf",
+        "/usr/share/fonts/truetype/nanum/NanumBarunGothic.ttf",
+        "C:/Windows/Fonts/malgun.ttf"
+    ]
+
+    for font_path in font_candidates:
+        if os.path.exists(font_path):
+            font_name = fm.FontProperties(fname=font_path).get_name()
+            plt.rcParams["font.family"] = font_name
+            plt.rcParams["axes.unicode_minus"] = False
+            return font_name
+
+    available_fonts = [f.name for f in fm.fontManager.ttflist]
+
+    for font_name in ["NanumGothic", "NanumBarunGothic", "Malgun Gothic", "AppleGothic"]:
+        if font_name in available_fonts:
+            plt.rcParams["font.family"] = font_name
+            plt.rcParams["axes.unicode_minus"] = False
+            return font_name
+
+    plt.rcParams["font.family"] = "DejaVu Sans"
+    plt.rcParams["axes.unicode_minus"] = False
+    return "DejaVu Sans"
 
 
-# =========================
-# 함수
-# =========================
+used_font = set_korean_font()
+
 
 def clean_html(text):
     text = re.sub("<.*?>", "", text)
@@ -92,12 +108,7 @@ def search_kakao_places(query, size=15):
     }
 
     try:
-        response = requests.get(
-            url,
-            headers=headers,
-            params=params,
-            timeout=10
-        )
+        response = requests.get(url, headers=headers, params=params, timeout=10)
     except Exception as e:
         st.error("카카오 API 요청 중 오류가 발생했습니다.")
         st.write(e)
@@ -127,12 +138,7 @@ def search_naver_blog_items(query, display=50):
     }
 
     try:
-        response = requests.get(
-            url,
-            headers=headers,
-            params=params,
-            timeout=10
-        )
+        response = requests.get(url, headers=headers, params=params, timeout=10)
     except Exception as e:
         st.error("네이버 API 요청 중 오류가 발생했습니다.")
         st.write(e)
@@ -261,12 +267,10 @@ def make_reason(row, situation):
     return reasons
 
 
-# =========================
-# 화면 구성
-# =========================
-
 st.title("🍽️ 부산대 점심 뭐 먹지?")
 st.write("카카오 장소 검색과 네이버 블로그 후기를 분석해서 부산대 근처 맛집을 추천합니다.")
+
+st.caption("그래프 한글 폰트: " + used_font)
 
 st.divider()
 
@@ -286,10 +290,6 @@ with col2:
 
 search_btn = st.button("맛집 추천받기")
 
-
-# =========================
-# 검색 실행
-# =========================
 
 if search_btn:
 
@@ -368,15 +368,9 @@ if search_btn:
             restaurant = row["식당명"]
             naver_query = "부산대 " + restaurant + " 후기"
 
-            blog_items = search_naver_blog_items(
-                naver_query,
-                display=50
-            )
+            blog_items = search_naver_blog_items(naver_query, display=50)
 
-            matched_count, blog_score = calc_blog_score(
-                restaurant,
-                blog_items
-            )
+            matched_count, blog_score = calc_blog_score(restaurant, blog_items)
 
             kakao_score = max(1, 16 - int(row["카카오순위"])) * 10
             food_index = kakao_score + blog_score
@@ -401,7 +395,7 @@ if search_btn:
     result_df = result_df.sort_values(
         by="맛집지수",
         ascending=False
-    )
+    ).reset_index(drop=True)
 
     st.divider()
 
